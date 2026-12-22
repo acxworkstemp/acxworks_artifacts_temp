@@ -1,0 +1,567 @@
+openapi: 3.1.0
+info:
+  title: Library Books API
+  version: 1.0.0
+  description: >-
+    Lets the librarian add, update, list, search and review book records (AXW-C001-U001).
+    For local use only: the API accepts connections only from the computer it runs on (BR-06).
+    Books are never deleted, so there is no delete operation (BR-05).
+servers:
+  - url: http://127.0.0.1:8000/library/v1
+    description: Local
+security: []
+tags:
+  - name: Books
+    description: Book records
+paths:
+  /books:
+    get:
+      operationId: listBooks
+      tags: [Books]
+      summary: List and search books
+      description: >-
+        FR-03, FR-04. Returns one page of up to 20 books in title order, ignoring upper and lower case.
+        Books with the same title are ordered by when they were added. Error codes: LIB-4000, LIB-5001, LIB-5031.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - name: searchText
+          in: query
+          required: false
+          description: >-
+            Text to find in any part of the title, author or ISBN, ignoring case. For the ISBN, spaces and
+            hyphens are ignored too. Left out, empty or only spaces means every book (Q-02, Q-06).
+          schema:
+            type: string
+          example: physics
+        - name: category
+          in: query
+          required: false
+          description: Only books in this category. Left out means every category (Q-02).
+          schema:
+            $ref: '#/components/schemas/BookCategory'
+          example: History
+        - name: pageNumber
+          in: query
+          required: false
+          description: Page to return, starting at 1 (Q-04). A page after the last one returns no books.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          example: 1
+      responses:
+        '200':
+          description: One page of matching books. An empty list when none match (AC-07, AC-08).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookListResponse'
+              examples:
+                matchingBooks:
+                  summary: Search for physics in any category (AC-08)
+                  value:
+                    books:
+                      - bookId: 3
+                        title: History of Physics
+                        author: Author 1
+                        isbn: 978-0-14-044913-6
+                        category: History
+                        numberOfCopies: 3
+                      - bookId: 1
+                        title: Physics Basics
+                        author: Author 1
+                        isbn: 978-0-306-40615-7
+                        category: Science
+                        numberOfCopies: 5
+                    pageNumber: 1
+                    totalPages: 1
+                    totalMatchingBooks: 2
+                noBooks:
+                  summary: No match, or no books recorded (AC-07, AC-08)
+                  value:
+                    books: []
+                    pageNumber: 1
+                    totalPages: 0
+                    totalMatchingBooks: 0
+        '400':
+          $ref: '#/components/responses/UnreadableRequest'
+        '500':
+          $ref: '#/components/responses/UnexpectedFailure'
+        '503':
+          $ref: '#/components/responses/BooksUnavailable'
+    post:
+      operationId: addBook
+      tags: [Books]
+      summary: Add a book
+      description: >-
+        FR-01, FR-06. Adds a book, or refuses it and names every problem together. Not idempotent: sending the
+        same book again is refused with LIB-4091, so one book is never recorded twice. Error codes: LIB-4000,
+        LIB-4001 to LIB-4009, LIB-40010 to LIB-40012, LIB-4091, LIB-5001, LIB-5031.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        $ref: '#/components/requestBodies/BookToSave'
+      responses:
+        '201':
+          description: The book was saved (AC-01).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            Location:
+              description: Path of the new book.
+              schema:
+                type: string
+              example: /library/v1/books/1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+              examples:
+                savedBook:
+                  $ref: '#/components/examples/SavedBook'
+        '400':
+          $ref: '#/components/responses/BookRefused'
+        '409':
+          $ref: '#/components/responses/DuplicateBook'
+        '500':
+          $ref: '#/components/responses/UnexpectedFailure'
+        '503':
+          $ref: '#/components/responses/BooksUnavailable'
+  /books/{bookId}:
+    parameters:
+      - name: bookId
+        in: path
+        required: true
+        description: Number that identifies the book.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        example: 1
+    get:
+      operationId: getBook
+      tags: [Books]
+      summary: Get one book
+      description: FR-05. Returns one book to review (AC-09). Error codes LIB-4041, LIB-5001, LIB-5031.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The book.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+              examples:
+                recordedBook:
+                  $ref: '#/components/examples/SavedBook'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '500':
+          $ref: '#/components/responses/UnexpectedFailure'
+        '503':
+          $ref: '#/components/responses/BooksUnavailable'
+    put:
+      operationId: updateBook
+      tags: [Books]
+      summary: Update a book
+      description: >-
+        FR-02, FR-06. Replaces all five details of a book, or refuses them and names every problem together.
+        Sending the same details again leaves the same result. When two updates arrive together, the later
+        save replaces the earlier one. Error codes: LIB-4000, LIB-4001 to LIB-4009, LIB-40010 to LIB-40012,
+        LIB-4041, LIB-4091, LIB-5001, LIB-5031.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        $ref: '#/components/requestBodies/BookToSave'
+      responses:
+        '200':
+          description: The book was saved (AC-05).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+              examples:
+                updatedBook:
+                  summary: Book 1 after its copies are changed to 0 (AC-05)
+                  value:
+                    bookId: 1
+                    title: Physics Basics
+                    author: Author 1
+                    isbn: 978-0-306-40615-7
+                    category: Science
+                    numberOfCopies: 0
+        '400':
+          $ref: '#/components/responses/BookRefused'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '409':
+          $ref: '#/components/responses/DuplicateBook'
+        '500':
+          $ref: '#/components/responses/UnexpectedFailure'
+        '503':
+          $ref: '#/components/responses/BooksUnavailable'
+components:
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: ID used to trace the request in the log. The API creates one when it is left out.
+      schema:
+        type: string
+        format: uuid
+      example: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+  headers:
+    CorrelationId:
+      description: ID that traces this request in the log.
+      schema:
+        type: string
+        format: uuid
+      example: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+  requestBodies:
+    BookToSave:
+      required: true
+      description: All five details of the book.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BookRequest'
+          examples:
+            validBook:
+              summary: Book 1 (AC-01)
+              value:
+                title: Physics Basics
+                author: Author 1
+                isbn: 978-0-306-40615-7
+                category: Science
+                numberOfCopies: 5
+  examples:
+    SavedBook:
+      summary: Book 1 (AC-01, AC-09)
+      value:
+        bookId: 1
+        title: Physics Basics
+        author: Author 1
+        isbn: 978-0-306-40615-7
+        category: Science
+        numberOfCopies: 5
+  responses:
+    UnreadableRequest:
+      description: The request can't be read (LIB-4000).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unreadableRequest:
+              value:
+                problems:
+                  - code: LIB-4000
+                    message: The request can't be read
+                    fieldName: null
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+    BookRefused:
+      description: >-
+        The book is incomplete or invalid (LIB-4001 to LIB-4009, LIB-40010 to LIB-40012), or the request can't
+        be read (LIB-4000). A duplicate ISBN (LIB-4091) is listed here too when there are other problems.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            severalProblems:
+              summary: Every problem named together (AC-03)
+              value:
+                problems:
+                  - code: LIB-4001
+                    message: Title is required
+                    fieldName: title
+                  - code: LIB-4006
+                    message: ISBN is not valid
+                    fieldName: isbn
+                  - code: LIB-40011
+                    message: Copies can't be negative
+                    fieldName: numberOfCopies
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+    BookNotFound:
+      description: No book has this bookId (LIB-4041).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            bookNotFound:
+              value:
+                problems:
+                  - code: LIB-4041
+                    message: This book is not recorded
+                    fieldName: null
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+    DuplicateBook:
+      description: The only problem is that another book has this ISBN (LIB-4091, AC-04).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            duplicateBook:
+              value:
+                problems:
+                  - code: LIB-4091
+                    message: A book with this ISBN is already recorded
+                    fieldName: isbn
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+    UnexpectedFailure:
+      description: The API failed unexpectedly (LIB-5001, AC-11).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unexpectedFailure:
+              value:
+                problems:
+                  - code: LIB-5001
+                    message: Something went wrong. Try again
+                    fieldName: null
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+    BooksUnavailable:
+      description: The book records can't be reached (LIB-5031, AC-11).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            booksUnavailable:
+              value:
+                problems:
+                  - code: LIB-5031
+                    message: Book records are unavailable. Try again
+                    fieldName: null
+                correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+                occurredAt: '2026-12-22T10:15:30Z'
+  schemas:
+    BookCategory:
+      title: Book category
+      description: The fixed list of categories (BR-04).
+      type: string
+      enum: [Fiction, Non-Fiction, Science, Technology, History, Biography, Children, Reference, Other]
+      examples: [Science]
+    BookRequest:
+      title: Book to save
+      description: The five details of a book. All are required and none may be null (BR-01).
+      type: object
+      additionalProperties: false
+      required: [title, author, isbn, category, numberOfCopies]
+      properties:
+        title:
+          description: Title of the book. Spaces around it are removed first; 1 to 200 characters must remain (BR-01, Q-07).
+          type: string
+          minLength: 1
+          maxLength: 200
+        author:
+          description: Author of the book. Spaces around it are removed first; 1 to 200 characters must remain (BR-01, Q-07).
+          type: string
+          minLength: 1
+          maxLength: 200
+        isbn:
+          description: >-
+            ISBN of the book. Ignoring spaces and hyphens, it has 10 or 13 characters and a correct check digit;
+            a 10-character ISBN may end in X (BR-07). No other book may have it, in either form (BR-02, Q-05).
+          type: string
+          minLength: 1
+        category:
+          description: Category of the book (BR-04).
+          $ref: '#/components/schemas/BookCategory'
+        numberOfCopies:
+          description: Total copies the library has, a whole number from 0 to 9999 (BR-03).
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999
+      examples:
+        - title: Physics Basics
+          author: Author 1
+          isbn: 978-0-306-40615-7
+          category: Science
+          numberOfCopies: 5
+    Book:
+      title: Book
+      description: A recorded book. No field is ever null.
+      type: object
+      additionalProperties: false
+      required: [bookId, title, author, isbn, category, numberOfCopies]
+      properties:
+        bookId:
+          description: Number that identifies the book, set by the API.
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          description: Title of the book.
+          type: string
+        author:
+          description: Author of the book.
+          type: string
+        isbn:
+          description: ISBN with its spaces and hyphens as the librarian typed them.
+          type: string
+        category:
+          description: Category of the book.
+          $ref: '#/components/schemas/BookCategory'
+        numberOfCopies:
+          description: Total copies the library has.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999
+      examples:
+        - bookId: 1
+          title: Physics Basics
+          author: Author 1
+          isbn: 978-0-306-40615-7
+          category: Science
+          numberOfCopies: 5
+    BookResponse:
+      title: One book
+      description: The book that was added, updated or opened.
+      $ref: '#/components/schemas/Book'
+    BookListResponse:
+      title: One page of books
+      description: Up to 20 matching books and the totals for the whole search.
+      type: object
+      additionalProperties: false
+      required: [books, pageNumber, totalPages, totalMatchingBooks]
+      properties:
+        books:
+          description: Books on this page, in title order.
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Book'
+        pageNumber:
+          description: Page returned, starting at 1.
+          type: integer
+          format: int32
+          minimum: 1
+        totalPages:
+          description: Number of pages for this search; 0 when no book matches.
+          type: integer
+          format: int32
+          minimum: 0
+        totalMatchingBooks:
+          description: Number of books that match the search on all pages.
+          type: integer
+          format: int32
+          minimum: 0
+      examples:
+        - books: []
+          pageNumber: 1
+          totalPages: 0
+          totalMatchingBooks: 0
+    ErrorCode:
+      title: Error code
+      description: Permanent code for one kind of problem.
+      type: string
+      enum:
+        - LIB-4000
+        - LIB-4001
+        - LIB-4002
+        - LIB-4003
+        - LIB-4004
+        - LIB-4005
+        - LIB-4006
+        - LIB-4007
+        - LIB-4008
+        - LIB-4009
+        - LIB-40010
+        - LIB-40011
+        - LIB-40012
+        - LIB-4041
+        - LIB-4091
+        - LIB-5001
+        - LIB-5031
+      examples: [LIB-4001]
+    ProblemDetail:
+      title: Problem
+      description: One thing that is wrong.
+      type: object
+      additionalProperties: false
+      required: [code, message, fieldName]
+      properties:
+        code:
+          description: Error code of the problem.
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          description: What is wrong, in words the librarian can be shown.
+          type: string
+        fieldName:
+          description: Request field to correct; null when the problem isn't about one field.
+          type: [string, 'null']
+          enum: [title, author, isbn, category, numberOfCopies, null]
+      examples:
+        - code: LIB-4001
+          message: Title is required
+          fieldName: title
+    ErrorResponse:
+      title: Refusal or failure
+      description: Every problem found, at most one for each field (AC-03).
+      type: object
+      additionalProperties: false
+      required: [problems, correlationId, occurredAt]
+      properties:
+        problems:
+          description: Problems in the order title, author, isbn, category, numberOfCopies.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ProblemDetail'
+        correlationId:
+          description: ID that traces this request in the log.
+          type: string
+          format: uuid
+        occurredAt:
+          description: When the problem happened, in UTC.
+          type: string
+          format: date-time
+      examples:
+        - problems:
+            - code: LIB-4091
+              message: A book with this ISBN is already recorded
+              fieldName: isbn
+          correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
+          occurredAt: '2026-12-22T10:15:30Z'
