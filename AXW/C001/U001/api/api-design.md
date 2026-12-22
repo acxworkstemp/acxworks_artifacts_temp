@@ -3,7 +3,7 @@
 | Field | Details |
 | --- | --- |
 | **API Name** | Library Books API |
-| **Version** | v1.0.0 |
+| **Version** | v1.1.0 |
 | **Status** | In Review |
 | **Target Repo** | ArunVijay-VS/lib_management_mcp_api |
 | **Target Branch** | AXW-C001-U001-api |
@@ -412,7 +412,7 @@ Schema `ErrorResponse`. Every refusal and failure uses this shape, including tho
 
 | HTTP Status | Error Code | Message | Cause | Consumer Action |
 | --- | --- | --- | --- | --- |
-| `400` | `LIB-4000` | The request can't be read | Malformed JSON, a wrong content type, an unknown field, or a query parameter that isn't allowed. No AC: the screens never send this | Fix the request |
+| `400` | `LIB-4000` | The request can't be read | AC-13: malformed JSON, a wrong content type, an unknown field, or a query parameter that isn't allowed. The screens never send this | Fix the request |
 | `400` | `LIB-4001` | Title is required | AC-02 title missing or only spaces, AC-03 (BR-01) | Correct the title; what was typed is kept |
 | `400` | `LIB-4002` | Title can be at most 200 characters | AC-02 title too long (Q-07) | Correct the title; what was typed is kept |
 | `400` | `LIB-4003` | Author is required | AC-02 author missing or only spaces (BR-01) | Correct the author; what was typed is kept |
@@ -425,12 +425,12 @@ Schema `ErrorResponse`. Every refusal and failure uses this shape, including tho
 | `400` | `LIB-40010` | Copies can be at most 9,999 | AC-02 too many copies (BR-03, Q-07) | Correct the copies; what was typed is kept |
 | `400` | `LIB-40011` | Copies can't be negative | AC-02 negative copies, AC-03 (BR-03) | Correct the copies; what was typed is kept |
 | `400` | `LIB-40012` | Copies must be a whole number | AC-02 not a whole number (BR-03) | Correct the copies; what was typed is kept |
-| `404` | `LIB-4041` | This book is not recorded | The `bookId` doesn't exist. No AC: books are never deleted, so it happens only with a wrong address (FR-02, FR-05) | Go back to the book list |
+| `404` | `LIB-4041` | This book is not recorded | AC-12: the `bookId` doesn't exist. Books are never deleted, so it happens only with a wrong address | Go back to the book list |
 | `409` | `LIB-4091` | A book with this ISBN is already recorded | AC-04 (BR-02, Q-05) | Correct the ISBN; what was typed is kept |
 | `500` | `LIB-5001` | Something went wrong. Try again | AC-11, unexpected failure | Try again; what was typed is kept |
 | `503` | `LIB-5031` | Book records are unavailable. Try again | AC-11, the database can't be reached or doesn't answer within 5 seconds | Try again; what was typed is kept |
 
-A refused or failed save changes nothing: each save is one transaction (AC-02, AC-04, AC-11).
+A refused or failed save changes nothing: each save is one transaction (AC-02, AC-04, AC-11, AC-12, AC-13).
 
 ---
 
@@ -646,6 +646,7 @@ N/A – because the unit calls no third-party API.
 | Version | Date | Author | Change Summary |
 | --- | --- | --- | --- |
 | `1.0.0` | 2026-12-22 | @ArunVijay-VS | Initial version |
+| `1.1.0` | 2026-12-22 | @ArunVijay-VS | LIB-4041 and LIB-4000 trace to the new AC-12 and AC-13; no behaviour changed |
 
 ## Approvals
 
