@@ -7,7 +7,7 @@
 | **Epic / Ticket** | [#3 AXW-C001-U001 — manage-book-records](https://github.com/acxworkstemp/acxworks_artifacts_temp/issues/3) |
 | **Target Repo** | ArunVijay-VS/lib_management_mcp_ui |
 | **Target Branch** | AXW-C001-U001-ui |
-| **Version** | v1.0.0 |
+| **Version** | v1.1.0 |
 | **Status** | In Review |
 | **UI/UX Designer** | – |
 | **Product Owner** | – |
@@ -59,6 +59,9 @@ flowchart TD
     BookDetailsUnavailable -->|"Try again"| BookDetails
     BookForm -->|"Back to book list"| BookList
     BookDetails -->|"Back to book list"| BookList
+    BookDetails -.->|"Not recorded (AC-12)"| BookNotRecorded["Book is not recorded message"]
+    BookForm -.->|"Not recorded (AC-12)"| BookNotRecorded
+    BookNotRecorded -->|"Back to book list"| BookList
     BookSaved --> Exit(["Book saved"])
 ```
 
@@ -122,7 +125,7 @@ Address: `/books/{bookId}`
 | **Entry Points** | A title in the Book list; a successful save |
 | **Primary Action** | Review the book and go on to update it |
 | **Mock-up** | [contracts/screens.html](https://github.com/acxworkstemp/acxworks_artifacts_temp/blob/main/AXW/C001/U001/contracts/screens.html) — Book details |
-| **Linked Requirements** | FR-05, FR-01, FR-02; AC-01, AC-05, AC-09, AC-11 |
+| **Linked Requirements** | FR-05, FR-01, FR-02; AC-01, AC-05, AC-09, AC-11, AC-12 |
 
 #### Content and Components
 
@@ -154,7 +157,7 @@ Addresses: `/books/new` to add, `/books/{bookId}/edit` to update
 | **Entry Points** | **Add book** in the Book list; **Update book** in Book details |
 | **Primary Action** | Save the book |
 | **Mock-up** | [contracts/screens.html](https://github.com/acxworkstemp/acxworks_artifacts_temp/blob/main/AXW/C001/U001/contracts/screens.html) — Book form |
-| **Linked Requirements** | FR-01, FR-02, FR-06; AC-01, AC-02, AC-03, AC-04, AC-05, AC-11 |
+| **Linked Requirements** | FR-01, FR-02, FR-06; AC-01, AC-02, AC-03, AC-04, AC-05, AC-11, AC-12 |
 
 #### Content and Components
 
@@ -208,8 +211,8 @@ The API makes every check when the librarian saves; the screen doesn't check sep
 | **Refused** | LIB-4001 to LIB-4009, LIB-40010 to LIB-40012, LIB-4091 | The problem summary and a message at each field; everything typed is kept (AC-02, AC-03, AC-04) | Book form |
 | **Error, loading** | LIB-5001, LIB-5031, no connection, or no answer within 10 seconds | "Books couldn't be loaded. Try again." with **Try again**; the search text and category stay (AC-11) | Book list, Book details, Book form (update) |
 | **Error, saving** | LIB-5001, LIB-5031, no connection, or no answer within 10 seconds | "The book couldn't be saved. Try again."; everything typed is kept (AC-11) | Book form |
-| **Error, not recorded** | LIB-4041 | "This book is not recorded" with **Back to book list** | Book details, Book form (update) |
-| **Error, unreadable request** | LIB-4000 | Loading: "Books couldn't be loaded. Try again." Saving: "The book couldn't be saved. Try again." | All |
+| **Error, not recorded** | LIB-4041 | "This book is not recorded" with **Back to book list** (AC-12) | Book details, Book form (update) |
+| **Error, unreadable request** | LIB-4000 (AC-13); the screens never send such a request | Loading: "Books couldn't be loaded. Try again." Saving: "The book couldn't be saved. Try again." | All |
 | **Success** | A save is accepted | Book details with "The book was saved" (AC-01, AC-05) | Book details |
 | **Partial Data** | – | N/A – because each response holds everything the screen shows, or fails | All |
 | **No Permission** | – | N/A – because there is no sign-in and no actor is refused (DEC-06) | All |
