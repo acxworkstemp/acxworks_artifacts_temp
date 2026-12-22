@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Library Books API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     Lets the librarian add, update, list, search and review book records (AXW-C001-U001).
     For local use only: the API accepts connections only from the computer it runs on (BR-06).
@@ -258,7 +258,7 @@ components:
         numberOfCopies: 5
   responses:
     UnreadableRequest:
-      description: The request can't be read (LIB-4000).
+      description: The request can't be read (LIB-4000, AC-13).
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
@@ -278,7 +278,7 @@ components:
     BookRefused:
       description: >-
         The book is incomplete or invalid (LIB-4001 to LIB-4009, LIB-40010 to LIB-40012), or the request can't
-        be read (LIB-4000). A duplicate ISBN (LIB-4091) is listed here too when there are other problems.
+        be read (LIB-4000, AC-13). A duplicate ISBN (LIB-4091) is listed here too when there are other problems.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
@@ -303,7 +303,7 @@ components:
                 correlationId: 3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c
                 occurredAt: '2026-12-22T10:15:30Z'
     BookNotFound:
-      description: No book has this bookId (LIB-4041).
+      description: No book has this bookId (LIB-4041, AC-12).
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
