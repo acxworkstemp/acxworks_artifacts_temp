@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Books</title>
+<!--
+  Manage Book Records (AXW-C001-U001): HTML mock-up, for contracts/screens.html
+
+  Screens   Book list      #/books            (searchText, category, pageNumber in the address)
+            Book details   #/books/{bookId}
+            Book form      #/books/new  and  #/books/{bookId}/edit
+  States    #state=<id> opens any state directly. The ids are in STATES, near the end of this file.
+
+  The grey "Mock-up controls" panel is for reviewers only. It is NOT part of the product.
+  The API is simulated in this page, following api-design.md and openapi.yaml.
+  Books, other than books 1 and 3, are sample data. Reloading the page restores them.
+-->
+<style>
+  :root {
+    --ink: #1c2430;
+    --muted: #56606e;
+    --rule: #d9dde3;
+    --control: #76808f;
+    --accent: #1f3a5f;
+    --accent-dark: #142841;
+    --problem: #a4161a;
+    --success: #1d5e3a;
+    --paper: #ffffff;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 1rem/1.5 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  main { max-width: 1088px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font: 400 2rem/1.25 Georgia, "Times New Roman", serif; margin: 0; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:hover { color: var(--accent-dark); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid #2f6fbd; outline-offset: 2px; }
+  /* Headings and totals receive focus from script only; they are not controls. */
+  h1:focus, .total:focus, .empty:focus { outline: none; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  /* Controls */
+  label, .label { display: block; font-weight: 600; margin-bottom: 4px; }
+  input, select, button { font: inherit; color: inherit; }
+  input, select {
+    display: block; width: 100%; min-height: 44px; padding: 8px 12px;
+    background: var(--paper); border: 1px solid var(--control); border-radius: 2px;
+  }
+  input:disabled, select:disabled { background: #f3f4f6; color: var(--muted); opacity: 1; }
+  button, .action {
+    display: inline-block; min-height: 44px; padding: 9px 22px; border-radius: 2px;
+    border: 1px solid var(--accent); font-weight: 600; line-height: 1.5; cursor: pointer;
+  }
+  button { background: var(--accent); color: #fff; }
+  button:hover { background: var(--accent-dark); }
+  button:disabled { background: var(--muted); border-color: var(--muted); cursor: default; }
+  .action, button.secondary { background: var(--paper); color: var(--accent); text-decoration: none; }
+  .action:hover, button.secondary:hover { background: #eef2f7; }
+  .plain { display: inline-block; padding: 4px 0; }
+
+  /* Messages */
+  .message { border: 1px solid var(--rule); border-left: 4px solid; padding: 14px 18px; margin: 0 0 24px; }
+  .message p { margin: 0; }
+  .message.problem { border-left-color: var(--problem); }
+  .message.success { border-left-color: var(--success); }
+  .message ul { margin: 8px 0 0; padding-left: 20px; }
+  .message li a { display: inline-block; padding: 2px 0; color: var(--problem); }
+  .message button { margin-top: 12px; }
+
+  /* Book list */
+  .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 28px; }
+  .search { display: grid; gap: 16px; align-items: end; padding-bottom: 28px; border-bottom: 1px solid var(--rule); margin-bottom: 24px; }
+  .total, .loading { margin: 0 0 12px; color: var(--muted); }
+  .empty { margin: 24px 0 8px; }
+  .dimmed { opacity: .4; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--rule); }
+  thead th { border-bottom: 1px solid var(--ink); font-size: .9375rem; }
+  tbody th { font-weight: 400; }
+  tbody th a { display: inline-block; min-height: 24px; }
+  .copies { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+  .cell-label { display: none; }
+  .pages { margin-top: 24px; }
+  .pages ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .pages li > * { display: block; min-width: 40px; padding: 7px 10px; text-align: center; border: 1px solid transparent; border-radius: 2px; }
+  .pages li > a:hover { background: #eef2f7; }
+  .pages [aria-current] { border-color: var(--ink); font-weight: 600; }
+  .pages .off { color: var(--muted); }
+  .pages .summary { display: none; }
+
+  /* Book details and Book form */
+  .narrow { max-width: 640px; }
+  .narrow h1 { margin-bottom: 28px; }
+  dl { margin: 0 0 32px; border-top: 1px solid var(--rule); }
+  dl div { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .field { margin-bottom: 24px; }
+  .hint { color: var(--muted); margin: 0 0 6px; font-size: .9375rem; }
+  .field-problem { color: var(--problem); margin: 6px 0 0; font-weight: 600; }
+  .field.has-problem input, .field.has-problem select { border: 2px solid var(--problem); padding: 7px 11px; }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+
+  /* Desktop: 1024px and wider */
+  @media (min-width: 1024px) {
+    .search { grid-template-columns: 1fr 240px auto; }
+    col.c-title { width: 36%; } col.c-author { width: 23%; } col.c-isbn { width: 19%; } col.c-category { width: 13%; }
+  }
+  /* Tablet: 600 to 1023px */
+  @media (min-width: 600px) and (max-width: 1023.98px) {
+    .search { grid-template-columns: 1fr auto; }
+    .search .search-text { grid-column: 1 / -1; }
+    table { font-size: .9375rem; }
+    th, td { padding-right: 10px; }
+    col.c-title { width: 27%; } col.c-author { width: 16%; } col.c-isbn { width: 29%; } col.c-category { width: 17%; }
+  }
+  /* Mobile: under 600px */
+  @media (max-width: 599.98px) {
+    main { padding: 24px 16px 48px; }
+    h1 { font-size: 1.625rem; }
+    .search button, .save { width: 100%; }
+    table, tbody, tr, tbody th, tbody td { display: block; }
+    colgroup, thead { display: none; }
+    tbody tr { border: 1px solid var(--rule); border-radius: 2px; padding: 14px 16px; margin-bottom: 12px; }
+    tbody th, tbody td, tbody td.copies { border: 0; padding: 2px 0; text-align: left; }
+    tbody th { padding-bottom: 6px; font-weight: 600; }
+    tbody td { display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
+    .cell-label { display: block; color: var(--muted); }
+    .pages ul { justify-content: space-between; }
+    .pages .number { display: none; }
+    .pages .summary { display: block; }
+    dl div { grid-template-columns: 1fr; gap: 0; }
+  }
+
+  /* Mock-up controls: reviewers only, not part of the product */
+  .mock { background: #eceef1; border-bottom: 1px solid #c3c8d0; font-size: .875rem; }
+  .mock details { max-width: 1088px; margin: 0 auto; padding: 8px 24px; }
+  .mock summary { cursor: pointer; min-height: 24px; }
+  .mock-grid { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); padding: 8px 0; }
+  .mock label { margin-bottom: 2px; }
+  .mock select { min-height: 34px; padding: 4px 8px; }
+  .mock p { margin: 2px 0; }
+  .mock code { font-size: .8125rem; }
+</style>
+</head>
+<body>
+
+<!-- Mock-up controls: remove in the product -->
+<aside class="mock" aria-label="Mock-up controls">
+  <details open>
+    <summary>Mock-up controls (not part of the product)</summary>
+    <div class="mock-grid">
+      <div><label for="mock-state">Show a state</label><select id="mock-state"></select></div>
+      <div><label for="mock-mode">API behaviour</label>
+        <select id="mock-mode">
+          <option value="normal">Replies normally</option>
+          <option value="hold">Doesn't reply until this is changed</option>
+          <option value="unavailable">Next request: LIB-5031, unavailable</option>
+          <option value="failure">Next request: LIB-5001, unexpected failure</option>
+          <option value="unreadable">Next request: LIB-4000, unreadable</option>
+          <option value="offline">Next request: no connection</option>
+          <option value="timeout">Next request: no answer for 10 seconds</option>
+          <option value="lost">Next save: recorded, but the reply is lost</option>
+        </select></div>
+      <div><label for="mock-data">Recorded books</label>
+        <select id="mock-data"><option value="45">45 books</option><option value="0">No books</option><option value="10000">10,000 books</option></select></div>
+    </div>
+    <p>Address: <code id="mock-address"></code></p>
+    <p>Last request: <code id="mock-request">none</code></p>
+  </details>
+</aside>
+
+<main id="screen"></main>
+<div id="announcer" class="visually-hidden" role="status"></div>
+
+<script>
+'use strict';
+
+/* ---------- All text shown to the librarian, in one place (D-002) ---------- */
+const TEXT = {
+  books: 'Books', addBook: 'Add book', updateBook: 'Update book', bookDetails: 'Book details',
+  searchLabel: 'Search by title, author or ISBN', category: 'Category', anyCategory: 'Any category', search: 'Search',
+  title: 'Title', author: 'Author', isbn: 'ISBN', copies: 'Copies', numberOfCopies: 'Number of copies',
+  chooseCategory: 'Choose a category',
+  isbnHint: '10 or 13 characters. Spaces and hyphens are allowed.', copiesHint: 'A whole number from 0 to 9,999',
+  previous: 'Previous', next: 'Next', pages: 'Pages',
+  save: 'Save', saving: 'Saving…', back: 'Back to book list', tryAgain: 'Try again',
+  loadingBooks: 'Loading books…', loadingBook: 'Loading book…',
+  noneRecorded: 'No books are recorded yet', noMatch: 'No books match your search',
+  noneOnPage: 'No books on this page', firstPage: 'Go to page 1',
+  loadFailed: "Books couldn't be loaded. Try again.", saveFailed: "The book couldn't be saved. Try again.",
+  notRecorded: 'This book is not recorded', saved: 'The book was saved',
+  refused: "The book wasn't saved. Correct the following:",
+  total: n => n === 1 ? '1 book' : `${n.toLocaleString('en-US')} books`,
+  page: n => `Page ${n}`, pageOf: (n, all) => `Page ${n} of ${all}`
+};
+const CATEGORIES = ['Fiction', 'Non-Fiction', 'Science', 'Technology', 'History', 'Biography', 'Children', 'Reference', 'Other'];
+const FIELDS = ['title', 'author', 'isbn', 'category', 'numberOfCopies'];
+const PAGE_SIZE = 20;
+const ANSWER_LIMIT_MS = 10000;
+
+/* ---------- Simulated API (api-design.md, openapi.yaml) ---------- */
+const MESSAGES = {
+  'LIB-4000': "The request can't be read",
+  'LIB-4001': 'Title is required', 'LIB-4002': 'Title can be at most 200 characters',
+  'LIB-4003': 'Author is required', 'LIB-4004': 'Author can be at most 200 characters',
+  'LIB-4005': 'ISBN is required', 'LIB-4006': 'ISBN is not valid',
+  'LIB-4007': 'Category is required', 'LIB-4008': 'Category must be one from the list',
+  'LIB-4009': 'Number of copies is required', 'LIB-40010': 'Copies can be at most 9,999',
+  'LIB-40011': "Copies can't be negative", 'LIB-40012': 'Copies must be a whole number',
+  'LIB-4041': 'This book is not recorded', 'LIB-4091': 'A book with this ISBN is already recorded',
+  'LIB-5001': 'Something went wrong. Try again', 'LIB-5031': 'Book records are unavailable. Try again'
+};
+const checkDigit13 = d => String((10 - [...d.slice(0, 12)].reduce((s, c, i) => s + c * (i % 2 ? 3 : 1), 0) % 10) % 10);
+const stripIsbn = s => s.replace(/[\s-]/g, '').toUpperCase();
+function isbn13(typed) {                       // 13-digit form, or null when not valid (BR-07)
+  const s = stripIsbn(typed);
+  if (/^\d{13}$/.test(s)) return checkDigit13(s) === s[12] ? s : null;
+  if (!/^\d{9}[\dX]$/.test(s)) return null;
+  const sum = [...s].reduce((t, c, i) => t + (c === 'X' ? 10 : +c) * (10 - i), 0);
+  if (sum % 11) return null;
+  const d = '978' + s.slice(0, 9);
+  return d + checkDigit13(d);
+}
+
+const LONG_TITLE = 'A Complete and Annotated Guide to the Care, Repair, Cataloguing and Long-Term Preservation of Printed Books, Maps, Letters and Manuscripts in Small Public Libraries, with Tables, Plates and a Glossary';   // exactly 200 characters
+const SAMPLE_TITLES = [
+  ['Garden Birds', 'Reference'], ['A Short Course in Algebra', 'Science'], ['The Harbour Lights', 'Fiction'], ['Bridges and How They Stand', 'Technology'],
+  ['Cooking for Two', 'Non-Fiction'], ['Early Railways', 'History'], ['The Paper Kite', 'Children'], ['Introduction to Chemistry', 'Science'],
+  ['World Atlas', 'Reference'], ['A Doctor in the Hills', 'Biography'], ['Winter Orchard', 'Fiction'], ['Networks Explained', 'Technology'],
+  ['The Silk Trade', 'History'], ['Counting with Animals', 'Children'], ['Household Accounts', 'Non-Fiction'], ['Collected Pamphlets', 'Other'],
+  ['The Night Ferry', 'Fiction'], ['Rocks and Minerals', 'Science'], ['English Dictionary', 'Reference'], ['The Bookbinder', 'Biography'],
+  ['Databases for Beginners', 'Technology'], ['The Lost Umbrella', 'Children'], ['Kingdoms of the River', 'History'], ['Letters from the Coast', 'Fiction'],
+  ['Public Speaking', 'Non-Fiction'], ['World Atlas', 'Reference'], ['Weather and Climate', 'Science'], ['Local Maps', 'Other'],
+  ['The Clockmaker', 'Fiction'], ['Growing Vegetables', 'Non-Fiction'], ['Printing Before 1800', 'History'], ['Practical Electronics', 'Technology'],
+  ['A Teacher Remembers', 'Biography'], ['The Smallest Whale', 'Children'], ['Human Anatomy', 'Science'], ['Thesaurus', 'Reference'],
+  ['Under the Banyan', 'Fiction'], ['Writing Clear Letters', 'Non-Fiction'], ['The Postal Service', 'History'], ['Software Testing', 'Technology'],
+  ['An Engineer at Sea', 'Biography'], ['Journal of the Society', 'Other'], ['The Moon Garden', 'Children']
+];
+function makeStore(count) {
+  const store = { books: [], nextId: 1 };
+  const put = (title, author, isbn, category, numberOfCopies) =>
+    store.books.push({ bookId: store.nextId++, title, author, isbn, category, numberOfCopies });
+  for (let i = 1; i <= count; i++) {
+    if (i === 1) put('Physics Basics', 'Author 1', '978-0-306-40615-7', 'Science', 5);
+    else if (i === 3) put('History of Physics', 'Author 1', '978-0-14-044913-6', 'History', 3);
+    else {
+      const n = i === 2 ? 0 : i - 3;
+      const [title, category] = SAMPLE_TITLES[n % SAMPLE_TITLES.length];
+      const round = Math.floor(n / SAMPLE_TITLES.length);
+      const d = '9781000' + String(i).padStart(5, '0');
+      const isbn = i === 5 ? '0-8044-2957-X' : i % 4 ? `978-1-000-${d.slice(7)}-${checkDigit13(d)}` : d + checkDigit13(d);
+      put(round ? `${title}, Volume ${round + 1}` : title, `Author ${2 + n % 17}`, isbn, category, (i * 7) % 13);
+    }
+  }
+  return store;
+}
+
+let store = makeStore(45);
+let mode = 'normal';
+let held = [];
+
+const failure = (status, problems) => ({
+  status,
+  body: { problems, correlationId: '3f2b6c1e-9a4d-4e2b-8c71-1d2e3f4a5b6c', occurredAt: new Date().toISOString() }
+});
+const problem = (code, fieldName = null) => ({ code, message: MESSAGES[code], fieldName });
+
+function checkBook(db, b, ownId) {
+  const found = [];
+  const blank = v => v === null || v === undefined || (typeof v === 'string' && !v.trim());
+  const text = (field, required, tooLong) => {
+    if (blank(b[field])) found.push(problem(required, field));
+    else if ([...b[field].trim()].length > 200) found.push(problem(tooLong, field));
+  };
+  text('title', 'LIB-4001', 'LIB-4002');
+  text('author', 'LIB-4003', 'LIB-4004');
+  if (blank(b.isbn)) found.push(problem('LIB-4005', 'isbn'));
+  else {
+    const form = isbn13(b.isbn);
+    if (!form) found.push(problem('LIB-4006', 'isbn'));
+    else if (db.books.some(x => x.bookId !== ownId && isbn13(x.isbn) === form)) found.push(problem('LIB-4091', 'isbn'));
+  }
+  if (blank(b.category)) found.push(problem('LIB-4007', 'category'));
+  else if (!CATEGORIES.includes(b.category)) found.push(problem('LIB-4008', 'category'));
+  const n = b.numberOfCopies;
+  if (blank(n)) found.push(problem('LIB-4009', 'numberOfCopies'));
+  else if (!Number.isInteger(n)) found.push(problem('LIB-40012', 'numberOfCopies'));
+  else if (n < 0) found.push(problem('LIB-40011', 'numberOfCopies'));
+  else if (n > 9999) found.push(problem('LIB-40010', 'numberOfCopies'));
+  return found;
+}
+
+function answer(db, method, path, body) {
+  const [address, query] = path.split('?');
+  if (address === '/books' && method === 'GET') {
+    const q = new URLSearchParams(query);
+    const text = (q.get('searchText') || '').trim().toLowerCase();
+    const isbnText = stripIsbn(text);
+    const category = q.get('category');
+    const page = Number(q.get('pageNumber') || 1);
+    const match = db.books.filter(b => (!category || b.category === category) && (!text ||
+      b.title.toLowerCase().includes(text) || b.author.toLowerCase().includes(text) ||
+      (isbnText && stripIsbn(b.isbn).includes(isbnText))));
+    match.sort((a, b) => {
+      const x = a.title.toLowerCase(), y = b.title.toLowerCase();
+      return x < y ? -1 : x > y ? 1 : a.bookId - b.bookId;
+    });
+    return { status: 200, body: {
+      books: match.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), pageNumber: page,
+      totalPages: Math.ceil(match.length / PAGE_SIZE), totalMatchingBooks: match.length } };
+  }
+  let book = null;
+  if (method !== 'POST') {
+    book = db.books.find(b => String(b.bookId) === address.slice('/books/'.length));
+    if (!book) return failure(404, [problem('LIB-4041')]);
+    if (method === 'GET') return { status: 200, body: { ...book } };
+  }
+  const problems = checkBook(db, body, book && book.bookId);
+  if (problems.length) return failure(problems.length === 1 && problems[0].code === 'LIB-4091' ? 409 : 400, problems);
+  const details = { ...body, title: body.title.trim(), author: body.author.trim(), isbn: body.isbn.trim() };
+  if (book) { Object.assign(book, details); return { status: 200, body: { ...book } }; }
+  book = { bookId: db.nextId++, ...details };
+  db.books.push(book);
+  return { status: 201, body: { ...book } };
+}
+
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+/* Sends one request. Rejects when there is no connection or no answer within 10 seconds. */
+async function request(method, path, body) {
+  const db = store;
+  const show = result => { document.getElementById('mock-request').textContent =
+    `${method} ${path}${body ? ' ' + JSON.stringify(body) : ''} → ${result}`; };
+  const isSave = method !== 'GET';
+  const now = mode === 'lost' && !isSave ? 'normal' : mode;
+  if (now !== 'normal' && now !== 'hold') setMode('normal');       // applies to one request only
+  show('waiting');
+  if (now === 'hold') await new Promise(done => held.push(done));
+  else await wait(now === 'timeout' ? ANSWER_LIMIT_MS : 350);
+  if (now === 'timeout') { show('no answer within 10 seconds'); throw new Error('timeout'); }
+  if (now === 'offline') { show('no connection'); throw new Error('offline'); }
+  let reply;
+  if (now === 'unavailable') reply = failure(503, [problem('LIB-5031')]);
+  else if (now === 'failure') reply = failure(500, [problem('LIB-5001')]);
+  else if (now === 'unreadable') reply = failure(400, [problem('LIB-4000')]);
+  else if (now === 'unlisted') reply = failure(400, [problem('LIB-4008', 'category')]);
+  else if (now === 'missing') reply = failure(404, [problem('LIB-4041')]);
+  else reply = answer(db, method, path, body);
+  if (now === 'lost') { show(`${reply.status}, but the reply was lost`); throw new Error('lost'); }
+  show([reply.status, ...(reply.body.problems || []).map(p => p.code)].join(' '));
+  return reply;
+}
+
+/* ---------- Screens ---------- */
+const screen = document.getElementById('screen');
+const $ = (selector, root = screen) => root.querySelector(selector);
+const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const announce = text => { document.getElementById('announcer').textContent = text; };
+const focusOn = el => { if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } };
+
+let visit = 0;                    // a reply for an earlier address is ignored
+let current = '';                 // name of the screen shown
+let lastList = '/books';          // last search and page, for "Back to book list"
+let savedBookId = null;           // set by a save, shown once in Book details
+let draft = null;                 // mock-up only: values typed in by "Show a state"
+
+function go(path, replace) {
+  const hash = '#' + path;
+  if (location.hash === hash) return route();
+  if (replace) {
+    try { history.replaceState(null, '', hash); return route(); } catch (e) { /* use a normal move */ }
+  }
+  location.hash = hash;
+}
+
+function route() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith('state=')) return showState(hash.slice(6));
+  const [path, query] = hash.split('?');
+  document.getElementById('mock-address').textContent = 'http://127.0.0.1:5173' + (path ? hash : '/books');
+  stateList.value = shownState; shownState = '';
+  visit++;
+  announce('');
+  const edit = path.match(/^\/books\/([^/]+)\/edit$/);
+  const details = path.match(/^\/books\/([^/]+)$/);
+  const before = current;
+  if (!(details && details[1] === savedBookId)) savedBookId = null;
+  if (path === '/books/new') { current = 'form'; openForm(null); }
+  else if (edit) { current = 'form'; openForm(edit[1]); }
+  else if (details) { current = 'details'; openDetails(details[1]); }
+  else { current = 'list'; openList(new URLSearchParams(query), before === 'list'); }
+  if (!(before === 'list' && current === 'list')) window.scrollTo(0, 0);
+}
+
+const backLink = () => `<a class="plain" href="#${esc(lastList)}">${TEXT.back}</a>`;
+const categoryOptions = (first, chosen) => `<option value="">${first}</option>` +
+  CATEGORIES.map(c => `<option${c === chosen ? ' selected' : ''}>${c}</option>`).join('');
+const loadFailed = () => `<div class="message problem" tabindex="-1" id="failure"><p>${TEXT.loadFailed}</p>
+  <button type="button" class="secondary" id="try-again">${TEXT.tryAgain}</button></div>`;
+const notRecorded = () => `<div class="message problem" tabindex="-1" id="failure"><p>${TEXT.notRecorded}</p></div>${backLink()}`;
+
+/* ----- Screen 1: Book list ----- */
+function listPath(searchText, category, page) {
+  const q = new URLSearchParams();
+  if (searchText) q.set('searchText', searchText);
+  if (category) q.set('category', category);
+  if (page) q.set('pageNumber', page);
+  return '/books' + (String(q) ? '?' + q : '');
+}
+
+function openList(query, sameScreen) {
+  const searchText = query.get('searchText') || '';
+  // A category or page number that isn't allowed is ignored
+  const category = CATEGORIES.includes(query.get('category')) ? query.get('category') : '';
+  const typedPage = query.get('pageNumber') || '';
+  const page = /^[1-9]\d{0,8}$/.test(typedPage) ? Number(typedPage) : 1;
+  lastList = listPath(searchText, category, page > 1 ? page : 0);
+  document.title = TEXT.books;
+
+  if (!sameScreen) {
+    screen.innerHTML = `
+      <div class="page-head">
+        <h1 tabindex="-1">${TEXT.books}</h1>
+        <a class="action" href="#/books/new">${TEXT.addBook}</a>
+      </div>
+      <form class="search" role="search" novalidate>
+        <div class="search-text"><label for="search-text">${TEXT.searchLabel}</label>
+          <input id="search-text" type="text" autocomplete="off"></div>
+        <div><label for="search-category">${TEXT.category}</label>
+          <select id="search-category">${categoryOptions(TEXT.anyCategory)}</select></div>
+        <button type="submit">${TEXT.search}</button>
+      </form>
+      <div id="results"></div>`;
+    $('.search').addEventListener('submit', e => {
+      e.preventDefault();
+      go(listPath($('#search-text').value, $('#search-category').value, 0));
+    });
+    focusOn($('h1'));
+  }
+  $('#search-text').value = searchText;
+  $('#search-category').value = category;
+  loadList(searchText, category, page, sameScreen);
+}
+
+async function loadList(searchText, category, page, moveFocus) {
+  const mine = visit;
+  const results = $('#results');
+  const earlier = $('#found', results);
+  if (earlier) {                               // earlier results stay visible, dimmed
+    earlier.classList.add('dimmed'); earlier.inert = true;
+    const status = $('.total, .empty', results);
+    if (status) { status.className = 'loading'; status.textContent = TEXT.loadingBooks; }
+  } else results.innerHTML = `<p class="loading">${TEXT.loadingBooks}</p>`;
+  results.setAttribute('aria-busy', 'true');
+  announce(TEXT.loadingBooks);
+
+  let reply = null;
+  try { reply = await request('GET', listPath(searchText, category, page)); } catch (e) { /* shown below */ }
+  if (mine !== visit) return;
+  results.removeAttribute('aria-busy');
+  announce('');
+
+  if (!reply || reply.status !== 200) {
+    results.innerHTML = loadFailed();
+    $('#try-again').addEventListener('click', () => loadList(searchText, category, page, true));
+    return focusOn($('#failure'));
+  }
+  const { books, totalPages, totalMatchingBooks } = reply.body;
+  if (!totalMatchingBooks) {
+    const text = searchText.trim() || category ? TEXT.noMatch : TEXT.noneRecorded;
+    results.innerHTML = `<p class="empty" tabindex="-1">${text}</p>`;
+    if (!moveFocus) announce(text);
+  } else {
+    results.innerHTML = `<p class="total" tabindex="-1">${TEXT.total(totalMatchingBooks)}</p><div id="found">` +
+      (books.length ? bookTable(books) + pageLinks(searchText, category, page, totalPages)
+        : `<p>${TEXT.noneOnPage}</p><a class="plain" href="#${esc(listPath(searchText, category, 1))}">${TEXT.firstPage}</a>`) + '</div>';
+    if (!moveFocus) announce(TEXT.total(totalMatchingBooks));
+  }
+  if (moveFocus) {
+    focusOn($('.total, .empty', results));
+    if (results.getBoundingClientRect().top < 0) results.scrollIntoView();
+  }
+}
+
+/* Roles are repeated because the mobile card layout would otherwise remove the table meaning. */
+function bookTable(books) {
+  const cell = (name, label, value) =>
+    `<td role="cell" class="${name}"><span class="cell-label">${label}</span><span>${esc(value)}</span></td>`;
+  return `<table role="table"><caption class="visually-hidden">${TEXT.books}</caption>
+    <colgroup><col class="c-title"><col class="c-author"><col class="c-isbn"><col class="c-category"><col></colgroup>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">${TEXT.title}</th><th role="columnheader" scope="col">${TEXT.author}</th>
+      <th role="columnheader" scope="col">${TEXT.isbn}</th><th role="columnheader" scope="col">${TEXT.category}</th>
+      <th role="columnheader" scope="col" class="copies">${TEXT.copies}</th></tr></thead>
+    <tbody role="rowgroup">${books.map(b => `<tr role="row">
+      <th role="rowheader" scope="row"><a href="#/books/${b.bookId}">${esc(b.title)}</a></th>
+      ${cell('author', TEXT.author, b.author)}${cell('isbn', TEXT.isbn, b.isbn)}
+      ${cell('category', TEXT.category, b.category)}${cell('copies', TEXT.copies, b.numberOfCopies)}</tr>`).join('')}
+    </tbody></table>`;
+}
+
+function pageLinks(searchText, category, page, totalPages) {
+  if (totalPages < 2) return '';
+  const href = n => '#' + esc(listPath(searchText, category, n));
+  const step = (n, text, on) => `<li>${on ? `<a href="${href(n)}">${text}</a>` : `<span class="off">${text}</span>`}</li>`;
+  let numbers = Array.from({ length: totalPages }, (_, i) => i + 1);
+  if (totalPages > 7) numbers = numbers.filter(n => n === 1 || n === totalPages || Math.abs(n - page) <= 1);
+  let previous = 0;
+  const items = numbers.map(n => {
+    const gap = n - previous > 1 ? '<li class="number" aria-hidden="true"><span>…</span></li>' : '';
+    previous = n;
+    return `${gap}<li class="number"><a href="${href(n)}" aria-label="${TEXT.page(n)}"${n === page ? ' aria-current="page"' : ''}>${n}</a></li>`;
+  }).join('');
+  return `<nav class="pages" aria-label="${TEXT.pages}"><ul>${step(page - 1, TEXT.previous, page > 1)}${items}
+    <li class="summary"><span>${TEXT.pageOf(page, totalPages)}</span></li>${step(page + 1, TEXT.next, page < totalPages)}</ul></nav>`;
+}
+
+/* Loads one book for Book details or the Book form; shows loading, failure and "not recorded". */
+async function loadBook(bookId, heading, done) {
+  const mine = visit;
+  screen.innerHTML = `<div class="narrow">${heading}<p class="loading">${TEXT.loadingBook}</p></div>`;
+  focusOn($('h1'));
+  announce(TEXT.loadingBook);
+  let reply = null;
+  try { reply = await request('GET', `/books/${bookId}`); } catch (e) { /* shown below */ }
+  if (mine !== visit) return;
+  announce('');
+  if (reply && reply.status === 200) return done(reply.body);
+  const missing = reply && reply.status === 404;
+  screen.innerHTML = `<div class="narrow">${heading}${missing ? notRecorded() : loadFailed()}</div>`;
+  if (!missing) $('#try-again').addEventListener('click', () => loadBook(bookId, heading, done));
+  focusOn($('#failure'));
+}
+
+/* ----- Screen 2: Book details ----- */
+function openDetails(bookId) {
+  document.title = TEXT.bookDetails;
+  loadBook(bookId, `<h1 class="visually-hidden" tabindex="-1">${TEXT.bookDetails}</h1>`, book => {
+    const justSaved = savedBookId !== null;
+    savedBookId = null;
+    document.title = book.title;
+    const row = (label, value) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
+    screen.innerHTML = `<div class="narrow">
+      ${justSaved ? `<div class="message success" id="confirmation" tabindex="-1"><p>${TEXT.saved}</p></div>` : ''}
+      <h1 tabindex="-1">${esc(book.title)}</h1>
+      <dl>${row(TEXT.title, book.title)}${row(TEXT.author, book.author)}${row(TEXT.isbn, book.isbn)}
+        ${row(TEXT.category, book.category)}${row(TEXT.numberOfCopies, book.numberOfCopies)}</dl>
+      <div class="buttons"><a class="action" href="#/books/${book.bookId}/edit">${TEXT.updateBook}</a>${backLink()}</div></div>`;
+    focusOn(justSaved ? $('#confirmation') : $('h1'));
+  });
+}
+
+/* ----- Screen 3: Book form ----- */
+function openForm(bookId) {
+  const text = bookId ? TEXT.updateBook : TEXT.addBook;
+  document.title = text;
+  const heading = `<h1 tabindex="-1">${text}</h1>`;
+  if (bookId) loadBook(bookId, heading, book => showForm(heading, book, bookId));
+  else showForm(heading, { title: '', author: '', isbn: '', category: '', numberOfCopies: '' }, null);
+}
+
+function showForm(heading, book, bookId) {
+  const typed = draft; draft = null;
+  const v = { ...book, ...(typed && typed.values) };
+  const field = (name, label, hint, control) => `<div class="field" data-field="${name}">
+    <label for="${name}">${label}</label>${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ''}${control}</div>`;
+  const input = (name, extra = '') => `<input id="${name}" name="${name}" type="text" autocomplete="off" aria-required="true" value="${esc(v[name])}" ${extra}>`;
+  screen.innerHTML = `<div class="narrow">${heading}<div id="form-message"></div>
+    <form id="book-form" novalidate>
+      ${field('title', TEXT.title, '', input('title'))}
+      ${field('author', TEXT.author, '', input('author'))}
+      ${field('isbn', TEXT.isbn, TEXT.isbnHint, input('isbn', 'aria-describedby="isbn-hint"'))}
+      ${field('category', TEXT.category, '', `<select id="category" name="category" aria-required="true">${categoryOptions(TEXT.chooseCategory, v.category)}</select>`)}
+      ${field('numberOfCopies', TEXT.numberOfCopies, TEXT.copiesHint, input('numberOfCopies', 'inputmode="numeric" aria-describedby="numberOfCopies-hint"'))}
+      <div class="buttons"><button type="submit" class="save">${TEXT.save}</button>${backLink()}</div>
+    </form></div>`;
+  $('#book-form').addEventListener('submit', e => { e.preventDefault(); saveBook(bookId); });
+  focusOn($('h1'));
+  if (typed && typed.save) { setMode(typed.mode || 'normal'); saveBook(bookId); }
+}
+
+/* 9999 and 9,999 are numbers; empty is null; anything else is sent as typed. */
+function copiesToSend(typed) {
+  const s = typed.trim();
+  if (!s) return null;
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (/^-?\d{1,3}(,\d{3})+$/.test(s)) return Number(s.replace(/,/g, ''));
+  return typed;
+}
+
+function showProblems(problems) {
+  FIELDS.forEach(name => {
+    const box = $(`[data-field="${name}"]`), control = $('#' + name), found = problems.find(p => p.fieldName === name);
+    const old = $('.field-problem', box);
+    if (old) old.remove();
+    box.classList.toggle('has-problem', !!found);
+    const describedBy = [$(`#${name}-hint`) && `${name}-hint`, found && `${name}-problem`].filter(Boolean).join(' ');
+    if (describedBy) control.setAttribute('aria-describedby', describedBy); else control.removeAttribute('aria-describedby');
+    if (found) {
+      control.setAttribute('aria-invalid', 'true');
+      box.insertAdjacentHTML('beforeend', `<p class="field-problem" id="${name}-problem">${esc(found.message)}</p>`);
+    } else control.removeAttribute('aria-invalid');
+  });
+  const message = $('#form-message');
+  message.innerHTML = !problems.length ? '' : `<div class="message problem" id="problem-summary" tabindex="-1"><p>${TEXT.refused}</p>
+    <ul>${problems.map(p => `<li><a href="#${p.fieldName}" data-to="${p.fieldName}">${esc(p.message)}</a></li>`).join('')}</ul></div>`;
+  message.querySelectorAll('a').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const control = $('#' + a.dataset.to);
+    control.focus({ preventScroll: true });
+    control.closest('.field').scrollIntoView({ block: 'center' });
+  }));
+}
+
+async function saveBook(bookId) {
+  const save = $('.save');
+  if (save.disabled) return;                   // only one request is sent
+  const mine = visit;
+  const controls = [save, ...FIELDS.map(name => $('#' + name))];
+  const body = Object.fromEntries(FIELDS.map(name => [name, $('#' + name).value]));
+  body.numberOfCopies = copiesToSend(body.numberOfCopies);
+  showProblems([]);
+  controls.forEach(c => { c.disabled = true; });
+  save.textContent = TEXT.saving;
+  announce(TEXT.saving);
+
+  let reply = null;
+  try { reply = await request(bookId ? 'PUT' : 'POST', bookId ? `/books/${bookId}` : '/books', body); } catch (e) { /* shown below */ }
+  if (mine !== visit) return;                  // the librarian has left the form
+  announce('');
+  if (reply && reply.status < 300) {
+    savedBookId = String(reply.body.bookId);
+    return go(`/books/${savedBookId}`, true);
+  }
+  controls.forEach(c => { c.disabled = false; });
+  save.textContent = TEXT.save;
+  if (reply && reply.status === 404) {
+    screen.innerHTML = `<div class="narrow"><h1 tabindex="-1">${TEXT.updateBook}</h1>${notRecorded()}</div>`;
+    return focusOn($('#failure'));
+  }
+  const problems = reply ? reply.body.problems : [];
+  if (problems.length && problems.every(p => p.fieldName)) {
+    showProblems(problems);
+    return focusOn($('#problem-summary'));
+  }
+  $('#form-message').innerHTML = `<div class="message problem" id="failure" tabindex="-1"><p>${TEXT.saveFailed}</p></div>`;
+  focusOn($('#failure'));
+}
+
+/* ---------- Mock-up controls: not part of the product ---------- */
+const VALID = { title: 'Garden Design', author: 'Author 4', isbn: '978-1-000-99999-0', category: 'Non-Fiction', numberOfCopies: '4' };
+VALID.isbn = '978-1-000-99999-' + checkDigit13('978100099999');
+const typed = (values, mode) => ({ values: { ...VALID, ...values }, save: true, mode });
+const STATES = {
+  'Book list': {
+    'list': ['Every book, page 1 (AC-06)', { path: '/books' }],
+    'list-page-3': ['Every book, page 3 (AC-06)', { path: '/books?pageNumber=3' }],
+    'list-search': ['Search for "physics" (AC-08)', { path: '/books?searchText=physics' }],
+    'list-one-book': ['Search with one match (AC-08)', { path: '/books?searchText=physics&category=History' }],
+    'list-10000': ['10,000 books, page 250 (AC-10)', { path: '/books?pageNumber=250', books: 10000 }],
+    'list-long-title': ['Title of 200 characters', { path: '/books?searchText=annotated', long: true }],
+    'list-loading': ['Loading, first time', { path: '/books', mode: 'hold' }],
+    'list-loading-again': ['Loading, earlier results dimmed', { path: '/books', next: '/books?pageNumber=2' }],
+    'list-empty': ['Nothing recorded (AC-07)', { path: '/books', books: 0 }],
+    'list-no-match': ['No match (AC-08)', { path: '/books?searchText=astronomy&category=Children' }],
+    'list-after-last-page': ['Page after the last page', { path: '/books?pageNumber=9' }],
+    'list-failed': ["Couldn't be loaded (AC-11)", { path: '/books?searchText=physics', mode: 'unavailable' }]
+  },
+  'Book details': {
+    'details': ['One book (AC-09)', { path: '/books/1' }],
+    'details-saved': ['Straight after a save (AC-01, AC-05)', { path: '/books/1', saved: '1' }],
+    'details-long-title': ['Title of 200 characters', { path: '/books/46', long: true }],
+    'details-loading': ['Loading', { path: '/books/1', mode: 'hold' }],
+    'details-failed': ["Couldn't be loaded (AC-11)", { path: '/books/1', mode: 'unavailable' }],
+    'details-not-recorded': ['Not recorded (LIB-4041)', { path: '/books/999' }]
+  },
+  'Book form': {
+    'form-add': ['Add book (AC-01)', { path: '/books/new' }],
+    'form-update': ['Update book (AC-05)', { path: '/books/1/edit' }],
+    'form-saving': ['Saving', { path: '/books/new', draft: typed({}, 'hold') }],
+    'form-refused': ['Refused: several problems (AC-03)', { path: '/books/new', draft: typed({ title: '', isbn: '978-0-306-40615-8', numberOfCopies: '-1' }) }],
+    'form-required': ['Refused: everything missing (AC-02)', { path: '/books/new', draft: typed({ title: '', author: '', isbn: '', category: '', numberOfCopies: '' }) }],
+    'form-limits': ['Refused: over the limits (AC-02)', { path: '/books/new', draft: typed({ title: LONG_TITLE + 'x', author: 'Author '.repeat(30) + '4', numberOfCopies: '10,000' }) }],
+    'form-not-whole': ['Refused: copies not a whole number (AC-02)', { path: '/books/new', draft: typed({ numberOfCopies: '2.5' }) }],
+    'form-unlisted-category': ['Refused: unlisted category (LIB-4008)', { path: '/books/new', draft: typed({}, 'unlisted') }],
+    'form-duplicate': ['Refused: duplicate ISBN (AC-04)', { path: '/books/new', draft: typed({ isbn: '0-306-40615-2' }) }],
+    'form-duplicate-and-more': ['Refused: duplicate and other problems', { path: '/books/new', draft: typed({ author: '', isbn: '978-0-306-40615-7' }) }],
+    'form-save-failed': ["Couldn't be saved (AC-11)", { path: '/books/new', draft: typed({}, 'unavailable') }],
+    'form-loading': ['Update: loading', { path: '/books/1/edit', mode: 'hold' }],
+    'form-failed': ["Update: couldn't be loaded (AC-11)", { path: '/books/1/edit', mode: 'unavailable' }],
+    'form-not-recorded': ['Update: not recorded (LIB-4041)', { path: '/books/999/edit' }],
+    'form-save-not-recorded': ['Update: not recorded when saving (LIB-4041)', { path: '/books/1/edit', draft: { values: {}, save: true, mode: 'missing' } }]
+  }
+};
+const stateList = document.getElementById('mock-state');
+const modeList = document.getElementById('mock-mode');
+const dataList = document.getElementById('mock-data');
+let shownState = '';
+stateList.innerHTML = '<option value="">Choose a state</option>' + Object.entries(STATES).map(([name, states]) =>
+  `<optgroup label="${name}">${Object.entries(states).map(([id, [label]]) => `<option value="${id}">${esc(label)}</option>`).join('')}</optgroup>`).join('');
+
+function setMode(value) {
+  mode = value;
+  modeList.value = value;                      // 'unlisted' and 'missing' last one request and aren't listed
+  if (value !== 'hold') { const waiting = held; held = []; waiting.forEach(done => done()); }
+}
+function setData(count) { store = makeStore(count); dataList.value = String(count); }
+
+async function showState(id) {
+  const found = Object.values(STATES).map(s => s[id]).find(Boolean);
+  if (!found) return go('/books', true);
+  const s = found[1];
+  held = [];                                   // forget requests of the state shown before
+  visit++;
+  setMode(s.mode || 'normal');
+  setData(s.books === undefined ? 45 : s.books);
+  if (s.long) store.books.push({ bookId: store.nextId++, title: LONG_TITLE, author: 'Author 9', isbn: '978-1-000-88888-' + checkDigit13('978100088888'), category: 'Reference', numberOfCopies: 1 });
+  draft = s.draft || null;
+  savedBookId = s.saved || null;
+  lastList = '/books';
+  current = '';
+  shownState = id;
+  go(s.path, true);
+  if (s.next) {
+    const mine = visit;
+    await wait(500);
+    if (mine !== visit) return;
+    setMode('hold'); shownState = id; go(s.next);
+  }
+}
+stateList.addEventListener('change', () => { if (stateList.value) showState(stateList.value); });
+modeList.addEventListener('change', () => setMode(modeList.value));
+dataList.addEventListener('change', () => { setData(Number(dataList.value)); current = ''; go('/books'); });
+
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
