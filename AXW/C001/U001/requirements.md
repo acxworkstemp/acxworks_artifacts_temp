@@ -21,11 +21,11 @@
 
 | ID | Requirement | From |
 |---|---|---|
-| FR-01 | The system shall let the librarian add a book with its title, author, ISBN, category and number of copies. | IN-01, Q-08 |
-| FR-02 | The system shall let the librarian update the details of an existing book. | IN-02, BR-05, Q-08 |
+| FR-01 | The system shall let the librarian add a book with its title, author, ISBN, category and number of copies. | IN-01, Q-08, Q-09 |
+| FR-02 | The system shall let the librarian update the details of an existing book. | IN-02, BR-05, Q-08, Q-09 |
 | FR-03 | The system shall list every recorded book with its details and total number of copies, in title order and in pages. | IN-03, DEC-03, Q-03, Q-04, Q-08 |
-| FR-04 | The system shall let the librarian search the list by title, author or ISBN and narrow it by category. | IN-04, Q-02, Q-03, Q-06, Q-08 |
-| FR-05 | The system shall let the librarian open a book from the list to review its information. | IN-05, BR-05, Q-08 |
+| FR-04 | The system shall let the librarian search the list by title, author or ISBN and narrow it by category. | IN-04, Q-02, Q-03, Q-06, Q-08, Q-09 |
+| FR-05 | The system shall let the librarian open a book from the list to review its information. | IN-05, BR-05, Q-08, Q-09 |
 | FR-06 | The system shall refuse to save an incomplete, invalid or duplicate book and tell the librarian everything that needs to be corrected. | IN-06, BR-01, BR-02, BR-03, BR-04, Q-01, Q-05, Q-07, Q-08 |
 
 ## 4. Acceptance Criteria
@@ -164,12 +164,24 @@ Results are in title order and show the total number of matching books.
 | Loading | Opens the list, searches, or opens a book | Told that books couldn't be loaded and to try again; any search typed is kept |
 | Saving | Saves a new or updated book | Told that the book couldn't be saved and to try again; everything typed is kept |
 
+**AC-12 – Book not recorded (FR-02, FR-05)**
+- Given no book is recorded at the address used
+- When the librarian opens or updates that book
+- Then the librarian is told that this book is not recorded, and no book is added or changed
+
+**AC-13 – Request that can't be read (FR-01, FR-02, FR-04)**
+- Given a request that is malformed or holds something the system doesn't accept
+- When the system receives it
+- Then it is refused with a message that the request can't be read, and no book is added or changed
+
 ## Business Rules
 
 | ID | Rule | Used In |
 |---|---|---|
 | BR-01 | Title, author, ISBN, category and number of copies are all mandatory. Spaces alone count as empty. | AC-02, AC-03 |
+| BR-02 | No two books have the same ISBN. ISBNs are compared ignoring spaces and hyphens, and the 10- and 13-character ISBNs of one book are the same (Q-05). | AC-04 |
 | BR-03 | The number of copies is a whole number from 0 to 9,999. | AC-02, AC-03, AC-05 |
+| BR-04 | A book has one category from this list: Fiction, Non-Fiction, Science, Technology, History, Biography, Children, Reference, Other. | AC-02 |
 | BR-05 | Book records are never deleted. | AC-05, AC-09 |
 | BR-07 | An ISBN is valid when, ignoring spaces and hyphens, it has 10 or 13 characters and a correct check digit. A 10-character ISBN may end in X. | AC-02, AC-03 |
 
@@ -185,3 +197,4 @@ Results are in title order and show the total number of matching books.
 | Q-06 | Does ISBN search ignore spaces and hyphens? | Yes, as in the duplicate check. | FR-04 / AC-08 | Answered |
 | Q-07 | What limits apply? | Title and author up to 200 characters each; copies up to 9,999. Spaces alone count as empty. | FR-06 / AC-02 | Answered |
 | Q-08 | What is the librarian told? | All problems at once; confirmation after saving; when nothing is recorded or matches; when the system is unavailable, with typed details kept. | FR-01 to FR-06 / AC-01, AC-02, AC-03, AC-05, AC-07, AC-08, AC-11 | Answered |
+| Q-09 | What happens when a book isn't recorded, or a request can't be read? | The librarian is told the book is not recorded; an unreadable request is refused. Nothing is changed. Every error the system can return needs a criterion. | FR-01, FR-02, FR-04, FR-05 / AC-12, AC-13 | Answered |
